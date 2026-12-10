@@ -21,13 +21,13 @@ Python interface to the Hordcoin.jl Julia package for Connected Information.
 
 This package provides a Python interface to the Hordcoin.jl Julia package.
 The package allows the computation of the Connected Information, and the
-maximisation of the entropy of discrete distributions given a fixed marginal
+maximization of the entropy of discrete distributions given a fixed marginal
 distribution or entropy up to a chosen order.
 
 The following functions are available:
 
 - `connected_information`: computes the Connected Information.
-- `maximise_entropy`: maximises the entropy of a discrete distribution given a
+- `maximize_entropy`: maximizes the entropy of a discrete distribution given a
   fixed marginal distribution or entropy up to a chosen order.
 - `distribution_entropy`: computes the entropy of a discrete distribution.
 - `precompute_entropies`: precomputes the entropies of the marginals of a
@@ -38,19 +38,19 @@ The following classes are available:
 - `RawPolymatroid`: implements the raw polymatroid approximation.
 - `GPolymatroid`: implements the Grassberger-corrected polymatroid approximation.
 - `Ipfp`: implements the iterative proportional fitting procedure.
-- `Cone`: implements the cone programming optimiser.
-- `Gradient`: implements the gradient descent optimiser.
-- `SCS`: implements the sequential coordinate-wise search optimiser.
-- `Mosek`: implements the Mosek optimiser.
+- `Cone`: implements the cone programming optimizer.
+- `Gradient`: implements the gradient descent optimizer.
+- `SCS`: implements the sequential coordinate-wise search optimizer.
+- `Mosek`: implements the Mosek optimizer.
 - `EResult`: represents the result of a Connected Information computation.
-- `EMResult`: represents the result of an entropy maximisation with marginal distribution constraints computation.
-- `EMFMEResult`: represents the result of an entropy maximisation with fixed marginal entropies computation.
+- `EMResult`: represents the result of an entropy maximization with marginal distribution constraints computation.
+- `EMFMEResult`: represents the result of an entropy maximization with fixed marginal entropies computation.
 """
 
 from .pyHordcoin import (
     julia_version,
     connected_information,
-    maximise_entropy,
+    maximize_entropy,
     distribution_entropy,
     precompute_entropies,
     RawPolymatroid,
