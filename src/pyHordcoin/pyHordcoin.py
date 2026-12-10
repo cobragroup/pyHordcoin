@@ -49,6 +49,8 @@ _init_julia_env()
 def julia_version():
     return str(jl.seval("Base.pkgversion(Hordcoin)"))
 
+AVAILABLE_OPTIMIZERS = ("SCS", "Mosek")
+
 
 class AbstractOptimizer:
     """Abstract class for all the optimisers."""
@@ -289,6 +291,41 @@ class Ipfp(MarginalMethod):
         return f"Ipfp(iterations={self.iterations})"
 
 
+def _get_optimizer(optimizer: AnyValue) -> AbstractOptimizer:
+    for opt in AVAILABLE_OPTIMIZERS:
+        if opt in repr(optimizer):
+            return eval(opt)()
+    return AbstractOptimizer()
+
+
+def _pythonize_method(method: AnyValue) -> OptimisationMethod:
+    if (
+        jl.Base.isa(method, jl.Cone)
+        or jl.Base.isa(method, jl.Gradient)
+        or jl.Base.isa(method, jl.Ipfp)
+    ):
+        if jl.Base.isa(method, jl.Cone):
+            optimizer = _get_optimizer(method.optimiser)
+            return Cone(optimizer)
+        if jl.Base.isa(method, jl.Gradient):
+            optimizer = _get_optimizer(method.optimiser)
+            return Gradient(method.iterations, optimizer)
+        if jl.Base.isa(method, jl.Ipfp):
+            return Ipfp(method.iterations, method.tol)
+    else:
+        optimizer = _get_optimizer(method.optimiser)
+        tolerance = tuple(method.tolerance)
+        zhang_yeung = method.zhang_yeung
+        if jl.Base.isa(method, jl.RawPolymatroid):
+            return RawPolymatroid(
+                zhang_yeung, tolerance, optimizer, method.mle_correction
+            )
+        if jl.Base.isa(method, jl.GPolymatroid):
+            return GPolymatroid(
+                zhang_yeung, optimizer, tolerance, GCache(2, method.cache.max_len)
+            )
+
+
 class EResult:
     julia_obj = None
 
@@ -311,10 +348,12 @@ class EResult:
     @property
     def method(self) -> OptimisationMethod:
         assert self.julia_obj is not None, "Accessing uninitialized EResult."
-        return self.julia_obj.method
+        return _pythonize_method(self.julia_obj.method)
 
 
-def _format_precalculated_entropies(precalculated_entropies: Dict[tuple[int, ...], float]|EResult, dimension: int):
+def _format_precalculated_entropies(
+    precalculated_entropies: Dict[tuple[int, ...], float] | EResult, dimension: int
+):
     if isinstance(precalculated_entropies, EResult):
         assert (
             precalculated_entropies.julia_obj is not None
@@ -338,8 +377,12 @@ def _format_precalculated_entropies(precalculated_entropies: Dict[tuple[int, ...
 
 
 class EMResult(EResult):
+
     def __init__(
-        self, entropy: float | AnyValue, joint_probability: None | np.ndarray = None
+        self,
+        entropy: float | AnyValue,
+        joint_probability: None | np.ndarray = None,
+        method: MarginalMethod | None = None,
     ):
         if jl.Base.isa(entropy, jl.EMResult):
             super().__init__(entropy)
@@ -350,7 +393,8 @@ class EMResult(EResult):
             assert np.issubdtype(joint_probability.dtype, np.floating)
             dimension = len(joint_probability.shape)
             _distribution = convert(jl.Array[jl.Float64, dimension], joint_probability)
-            super().__init__(jl.EMResult(entropy, _distribution))
+            jl_method = method.method if method is not None else jl.nothing
+            super().__init__(jl.EMResult(entropy, _distribution, jl_method))
 
     def __repr__(self):
         return f"EMResult(entropy={self.entropy}, joint_probability={repr(self.joint_probability)}, method={repr(self.method)})"
@@ -366,10 +410,12 @@ class EMResult(EResult):
 
 
 class EMFMEResult(EResult):
+
     def __init__(
         self,
         entropy: float | AnyValue,
         marginal_entropies: None | Dict[tuple[int, ...], float] = None,
+        method: EntropyMethod | None = None,
     ):
         if jl.Base.isa(entropy, jl.EMFMEResult):
             super().__init__(entropy)
@@ -383,7 +429,8 @@ class EMFMEResult(EResult):
             _marginal_entropies = _format_precalculated_entropies(
                 marginal_entropies, dimension
             )
-            super().__init__(jl.EMFMEResult(entropy, _marginal_entropies))
+            jl_method = method.method if method is not None else jl.nothing
+            super().__init__(jl.EMFMEResult(entropy, _marginal_entropies, jl_method))
 
     def __repr__(self):
         return f"EMFMEResult(entropy={self.entropy}, marginal_entropies={self.marginal_entropies}, method={repr(self.method)})"
@@ -464,7 +511,7 @@ def connected_information(
     method: OptimisationMethod | None = None,
     precalculated_entropies: None | dict[tuple[int, ...], float] | EMFMEResult = None,
     full_output: bool = False,
-) -> tuple[dict[int, float], dict[int, EResult] | None]:
+) -> tuple[dict[int, float], dict[int, EResult]]:
     """
     Computes connected information for given joined probability and multiple `orders`. Optional argument `method`
     specifies which method to use for optimisation. Default is `Cone()`. Preferred when computing multiple connected

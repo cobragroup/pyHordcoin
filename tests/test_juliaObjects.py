@@ -78,6 +78,9 @@ def test_EResult_repr():
     EMFMEResult = hc.EMFMEResult
     myEMResult = hc.maximise_entropy(B, 2)
     myEMFMEResult = hc.maximise_entropy(A, 2)
+    Ipfp = hc.Ipfp
+    RawPolymatroid = hc.RawPolymatroid
+    SCS = hc.SCS
     assert isinstance(eval(repr(myEMResult)), EMResult)
     assert isinstance(eval(repr(myEMFMEResult)), EMFMEResult)
 
