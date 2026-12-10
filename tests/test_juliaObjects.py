@@ -76,8 +76,8 @@ def test_EResult_repr():
 
     EMResult = hc.EMResult
     EMFMEResult = hc.EMFMEResult
-    myEMResult = hc.maximise_entropy(B, 2)
-    myEMFMEResult = hc.maximise_entropy(A, 2)
+    myEMResult = hc.maximize_entropy(B, 2)
+    myEMFMEResult = hc.maximize_entropy(A, 2)
     Ipfp = hc.Ipfp
     RawPolymatroid = hc.RawPolymatroid
     SCS = hc.SCS

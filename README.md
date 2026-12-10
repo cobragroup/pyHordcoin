@@ -10,22 +10,23 @@ Installation is easy, just:
     python -m venv hordcoin
     source hordcoin/bin/activate
     ```
-2. change directory to the unpacked repository:
+2. if you only want to use its components for your measures:
     ```bash
-    cd /path/to/pyHordcoin
+    pip install pyHordcoin
     ```
-1. install the package:
-    1. if you only want to use its components for your measures:
+3. if you want to contribute to the development:
+    1. download the sources from `https://github.com/cobragroup/pyHordcoin.git`
+    2. change directory to the unpacked repository:
         ```bash
-        pip install pyHordcoin
+        cd /path/to/pyHordcoin
         ```
-    1. if you want to contribute to the development download the sources and then, from the unpacked folder, run: 
-        ```bash
-        pip install -e .[dev]
-        ```
+    3. install the package:
+            ```bash
+            pip install -e .[dev]
+            ```
 
 ## Running
-The first time you import the package it will take some time to install the Julia dependencies (and possibly Julia itself), it might take a few minutes. From the second import on it's much faster, although the import of Julia still takes some time. This will be repaid during the maximisation of the entropies.
+The first time you import the package it will take some time to install the Julia dependencies (and possibly Julia itself), it might take a few minutes. From the second import on it's much faster, although the import of Julia still takes some time. This will be repaid during the maximization of the entropies.
 
 In case you face a `segmentation fault` during the first import see the instructions [below](#compilation-issues).
 
@@ -40,11 +41,11 @@ The input data must satisfy the following requirements:
 
 ### Connected Information
 
-The main function of the package is `connected_information` that uses the the maximum entropy with constraints at different orders to compute the Connected Information. It takes as input the probability distribution or the (non-normalised) counts, along with the desired orders of Connected Information and the optimisation method.
+The main function of the package is `connected_information` that uses the the maximum entropy with constraints at different orders to compute the Connected Information. It takes as input the probability distribution or the (non-normalised) counts, along with the desired orders of Connected Information and the optimization method.
 
 When computing multiple Connected Information values for the same probability distribution, it is possible to pass the sizes (desired orders) as an array. This will speed up the process by chaining the computations, thereby reducing the number of maximizations.
 
-If no method is passed, the kind of optimisation is decided by the data type of the input:
+If no method is passed, the kind of optimization is decided by the data type of the input:
 - `int` input triggers constraints on the marginal entropy and the `RawPolymatroid` method;
 - `float` input triggers constraints on the marginal distributions and the `Ipfp` method.
 
@@ -63,7 +64,7 @@ import numpy as np
 counts=np.array([[[1, 2],[3, 4]], [[4, 2], [1, 3]]], dtype=int)
 hc.connected_information(counts, 2)
 ```
-Which will optimise (maximize entropy) constraining the marginal entropies (up to order 2) and should give a result similar to `({2: 0.09310598013744764}, None)`. The second element of the tuple is `None` by default. When calling `connected_information` with the argument `full_output=True` the second element contains a dictionary with information about the maximally entropic distribution at all orders computed. In case of fixed marginal constraints, each element is the optimized distribution at that order. In case of fixed marginal entropies, each element is the entropy vector that maximises the entropy at that order. This information can be passed on to subsequent calls of functions from this package or used for further analysis.
+Which will optimize (maximize entropy) constraining the marginal entropies (up to order 2) and should give a result similar to `({2: 0.09310598013744764}, None)`. The second element of the tuple is `None` by default. When calling `connected_information` with the argument `full_output=True` the second element contains a dictionary with information about the maximally entropic distribution at all orders computed. In case of fixed marginal constraints, each element is the optimized distribution at that order. In case of fixed marginal entropies, each element is the entropy vector that maximizes the entropy at that order. This information can be passed on to subsequent calls of functions from this package or used for further analysis.
 
 **Warning**: for high dimensional probability distribution using `full_output=True` can consume a lot of memory ($\sim k^n$ for fixed marginal constraints, $k$ states and $n$ dimensions, $\sim2^n$ for fixed marginal entropies).
 
@@ -94,13 +95,13 @@ Where the last one requires a Mosek license. (Academic licence easy to obtain at
 
 Other useful parameters for the Polymatroid methods are:
 - zhang_yeung: to enable the Zhang-Yeung inequalities complementing the Shannon inequalities and improving the approximation at higher orders (see paper),
-- optimizer: to chose between the `SCS` and the `Mosek` optimiser
+- optimizer: to chose between the `SCS` and the `Mosek` optimizer
 - mle_correction: (only `RawPolymatroid`) enables a rough correction for the finite sample
 - tolerance: (only `GPolymatroid`) enables a relaxation of the constraints to help convergence (sometimes if fails with the corrected entropies). **Note**: CI estimate can become negative due to the relaxed constraints.
 
 ### Other functions
 
-This interface currently implements a single function to access the entropy maximisation. The function `maximise_entropy` works for marginal constraints entropic constraints selecting the appropriate set of constraints using the same rules as `connected_information` (with the exception that fixed entropy maximisation from a normalised distribution is not allowed). `maximise_entropy` takes as an input a probability distribution and the order of marginal distributions to constrain (or the order up to which the marginal entropies must be fixed). The optimiser is an optional parameter that can have further specified parameters (such as the number of iterations, etc.). The function returns the maximum entropy and, in case of fixed marginals, the probability distribution with maximal entropy as an `np.ndarray`. It's possible to pass a precomputed dictionary of entropies to speed up the computation when using entropic constraints.
+This interface currently implements a single function to access the entropy maximization. The function `maximize_entropy` works for marginal constraints entropic constraints selecting the appropriate set of constraints using the same rules as `connected_information` (with the exception that fixed entropy maximization from a normalised distribution is not allowed). `maximize_entropy` takes as an input a probability distribution and the order of marginal distributions to constrain (or the order up to which the marginal entropies must be fixed). The optimizer is an optional parameter that can have further specified parameters (such as the number of iterations, etc.). The function returns the maximum entropy and, in case of fixed marginals, the probability distribution with maximal entropy as an `np.ndarray`. It's possible to pass a precomputed dictionary of entropies to speed up the computation when using entropic constraints.
 
 The basic usage is the following:
 ```Python
@@ -108,11 +109,11 @@ import pyHordcoin as hc
 
 probability_distribution = np.array([[[1/16, 3/16], [3/16, 1/16]], [[1/16, 3/16], [3/16, 1/16]]])
 marginal_size = 2
-hc.maximise_entropy(probability_distribution, marginal_size)
+hc.maximize_entropy(probability_distribution, marginal_size)
 ```
 Running the code with the optional parameter `method`:
 ```Python
-hc.maximise_entropy(probability_distribution, marginal_size, method = hc.Gradient(10, hc.SCS()))
+hc.maximize_entropy(probability_distribution, marginal_size, method = hc.Gradient(10, hc.SCS()))
 ```
 
 The package also contains one utility function: `distribution_entropy` computes the information entropy of a probability distribution.
@@ -157,7 +158,7 @@ When computing with fixed entropies and a small number of samples, the recommend
 
 Without a MOSEK license, use the `Ipfp` method (default). It is accurate and fast. It can also be parametrized with the maximum number of iterations, but it is not necessary. The default value is 1000, but it will typically converge in just a few.
 
-When computing with fixed marginal distributions you might want to consider the `Cone` method with `Mosek` optimiser. This requires a license to use the MOSEK solver. Without the license, it is possible to use `SCS` instead, but it is less accurate and slower.
+When computing with fixed marginal distributions you might want to consider the `Cone` method with `Mosek` optimizer. This requires a license to use the MOSEK solver. Without the license, it is possible to use `SCS` instead, but it is less accurate and slower.
 
 The `Gradient` method is the slowest and may fail during execution due to limitations of Second Order Cone constraints in solvers.
 

@@ -53,7 +53,7 @@ AVAILABLE_OPTIMIZERS = ("SCS", "Mosek")
 
 
 class AbstractOptimizer:
-    """Abstract class for all the optimisers."""
+    """Abstract class for all the optimizers."""
 
     Optimizer = None
     initd = False
@@ -88,10 +88,11 @@ class SCS(AbstractOptimizer):
 
     def __init__(self) -> None:
         """
-        Initialises the SCS optimiser.
+        Initialises the SCS optimizer.
 
-        Calls the parent class's __init__ to load the Julia library, and then sets the Optimizer attribute to the SCS optimiser.
+        Calls the parent class's __init__ to load the Julia library, and then sets the Optimizer attribute to the SCS optimizer.
         """
+
         super().__init__()
         self.Optimizer = jl.SCS.Optimizer()
 
@@ -104,10 +105,11 @@ class Mosek(AbstractOptimizer):
 
     def __init__(self) -> None:
         """
-        Initialises the Mosek optimiser.
+        Initialises the Mosek optimizer.
 
-        Calls the parent class's __init__ to load the Julia library, and then sets the Optimizer attribute to the Mosek optimiser.
+        Calls the parent class's __init__ to load the Julia library, and then sets the Optimizer attribute to the Mosek optimizer.
         """
+
         super().__init__()
         self.Optimizer = jl.MosekTools.Optimizer()
 
@@ -115,11 +117,11 @@ class Mosek(AbstractOptimizer):
         return "Mosek()"
 
 
-class OptimisationMethod:
+class OptimizationMethod:
     method = None
 
 
-class EntropyMethod(OptimisationMethod):
+class EntropyMethod(OptimizationMethod):
     pass
 
 
@@ -129,18 +131,18 @@ class RawPolymatroid(EntropyMethod):
         self,
         zhang_yeung: bool = False,
         tolerance: tuple[float, float] | float = (1e-4, 1e-4),
-        optimiser: AbstractOptimizer = SCS(),
+        optimizer: AbstractOptimizer = SCS(),
         mle_correction: bool = False,
     ):
         """
-        Initialises the RawPolymatroid optimisation method for fixed marginal entropy optimisation.
+        Initialises the RawPolymatroid optimization method for fixed marginal entropy optimization.
 
         Parameters
         ----------
         zhang_yeung : bool, optional
             Whether to include Zhang-Yeung inequalities (default False).
-        optimiser : AbstractOptimizer, optional
-            Optimiser to use (default SCS).
+        optimizer : AbstractOptimizer, optional
+            Optimizer to use (default SCS).
         mle_correction : bool, optional
             Apply MLE bias correction (default False).
         """
@@ -151,17 +153,17 @@ class RawPolymatroid(EntropyMethod):
             self.tolerance = (tolerance, tolerance)
         else:
             self.tolerance = tolerance
-        self.optimiser = optimiser
+        self.optimizer = optimizer
         self.mle_correction = mle_correction
         self.method = jl.RawPolymatroid(
             mle_correction,
             zhang_yeung,
             convert(jl.Tuple, self.tolerance),
-            optimiser.Optimizer,
+            optimizer.Optimizer,
         )
 
     def __repr__(self):
-        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, tolerance=({self.tolerance[0]},{self.tolerance[1]}), optimiser={self.optimiser}, mle_correction={self.mle_correction})"
+        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, tolerance=({self.tolerance[0]},{self.tolerance[1]}), optimizer={self.optimizer}, mle_correction={self.mle_correction})"
 
 
 class GCache:
@@ -179,25 +181,26 @@ class GPolymatroid(EntropyMethod):
     def __init__(
         self,
         zhang_yeung: bool = False,
-        optimiser: AbstractOptimizer = SCS(),
+        optimizer: AbstractOptimizer = SCS(),
         tolerance: tuple[float, float] | float = (1e-4, 1e-4),
         cache: GCache = GCache(),
     ):
         """
-        Initialises the Grassberger-corrected Polymatroid optimisation method for fixed marginal entropy optimisation.
+        Initialises the Grassberger-corrected Polymatroid optimization method for fixed marginal entropy optimization.
 
         Parameters
         ----------
         zhang_yeung : bool, optional
             Whether to include Zhang-Yeung inequalities (default False).
-        optimiser : AbstractOptimizer, optional
-            Optimiser to use (default SCS).
+        optimizer : AbstractOptimizer, optional
+            Optimizer to use (default SCS).
         tolerance : float, optional
             Relative tolerance for constraints (default 0).
         """
+
         super().__init__()
         self.zhang_yeung = zhang_yeung
-        self.optimiser = optimiser
+        self.optimizer = optimizer
         if isinstance(tolerance, float):
             self.tolerance = (tolerance, tolerance)
         else:
@@ -205,63 +208,67 @@ class GPolymatroid(EntropyMethod):
         self.cache = cache
         self.method = jl.GPolymatroid(
             zhang_yeung,
-            optimiser.Optimizer,
+            optimizer.Optimizer,
             convert(jl.Tuple, self.tolerance),
             cache.cache,
         )
 
     def __repr__(self):
-        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, tolerance=({self.tolerance[0]},{self.tolerance[1]}))"
+        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimizer={self.optimizer}, tolerance=({self.tolerance[0]},{self.tolerance[1]}))"
 
 
-class MarginalMethod(OptimisationMethod):
+class MarginalMethod(OptimizationMethod):
     pass
 
 
 class Cone(MarginalMethod):
+
     def __init__(
         self,
-        optimiser: AbstractOptimizer = SCS(),
+        optimizer: AbstractOptimizer = SCS(),
     ) -> None:
         """
-        Initialises the Cone optimisation method for fixed marginal distribution optimisation.
+        Initialises the Cone optimization method for fixed marginal distribution optimization.
 
         Parameters
         ----------
-        optimiser : AbstractOptimizer, optional
-            Optimiser to use (default SCS).
+        optimizer : AbstractOptimizer, optional
+            Optimizer to use (default SCS).
         """
+
         super().__init__()
-        self.optimiser = optimiser
-        self.method = jl.Cone(optimiser.Optimizer)
+        self.optimizer = optimizer
+        self.method = jl.Cone(optimizer.Optimizer)
 
     def __repr__(self):
-        return f"Cone(optimiser={self.optimiser})"
+        return f"Cone(optimizer={self.optimizer})"
 
 
 class Gradient(MarginalMethod):
+
     def __init__(
         self,
         iterations: int = 10,
-        optimiser: AbstractOptimizer = SCS(),
+        optimizer: AbstractOptimizer = SCS(),
     ) -> None:
         """
-        Initialises the Gradient optimisation method for fixed marginal distribution optimisation.
+        Initialises the Gradient optimization method for fixed marginal distribution optimization.
 
         Parameters
         ----------
         iterations : int, optional
             Number of iterations to run (default 10).
-        optimiser : AbstractOptimizer, optional
-            Optimiser to use (default SCS).
+        optimizer : AbstractOptimizer, optional
+            Optimizer to use (default SCS).
         """
+
         super().__init__()
         self.iterations = iterations
-        self.optimiser = optimiser
-        self.method = jl.Gradient(convert(jl.Int64, iterations), optimiser.Optimizer)
+        self.optimizer = optimizer
+        self.method = jl.Gradient(convert(jl.Int64, iterations), optimizer.Optimizer)
 
     def __repr__(self):
-        return f"Gradient(iterations={self.iterations}, optimiser={self.optimiser})"
+        return f"Gradient(iterations={self.iterations}, optimizer={self.optimizer})"
 
 
 class Ipfp(MarginalMethod):
@@ -272,7 +279,7 @@ class Ipfp(MarginalMethod):
         tolerance: float = 1e-10,
     ) -> None:
         """
-        Initialises the Ipfp optimisation method for fixed marginal distribution optimisation.
+        Initialises the Ipfp optimization method for fixed marginal distribution optimization.
 
         Parameters
         ----------
@@ -298,22 +305,22 @@ def _get_optimizer(optimizer: AnyValue) -> AbstractOptimizer:
     return AbstractOptimizer()
 
 
-def _pythonize_method(method: AnyValue) -> OptimisationMethod:
+def _pythonize_method(method: AnyValue) -> OptimizationMethod:
     if (
         jl.Base.isa(method, jl.Cone)
         or jl.Base.isa(method, jl.Gradient)
         or jl.Base.isa(method, jl.Ipfp)
     ):
         if jl.Base.isa(method, jl.Cone):
-            optimizer = _get_optimizer(method.optimiser)
+            optimizer = _get_optimizer(method.optimizer)
             return Cone(optimizer)
         if jl.Base.isa(method, jl.Gradient):
-            optimizer = _get_optimizer(method.optimiser)
+            optimizer = _get_optimizer(method.optimizer)
             return Gradient(method.iterations, optimizer)
         if jl.Base.isa(method, jl.Ipfp):
             return Ipfp(method.iterations, method.tol)
     else:
-        optimizer = _get_optimizer(method.optimiser)
+        optimizer = _get_optimizer(method.optimizer)
         tolerance = tuple(method.tolerance)
         zhang_yeung = method.zhang_yeung
         if jl.Base.isa(method, jl.RawPolymatroid):
@@ -346,7 +353,7 @@ class EResult:
         raise NotImplementedError("marginal_entropies not implemented for EResult")
 
     @property
-    def method(self) -> OptimisationMethod:
+    def method(self) -> OptimizationMethod:
         assert self.julia_obj is not None, "Accessing uninitialized EResult."
         return _pythonize_method(self.julia_obj.method)
 
@@ -483,7 +490,7 @@ def _get_julia_distribution(
             dist_is_float = False
         else:
             raise ValueError(
-                f"Cannot optimise a distribution with type '{jl.Base.typeof(distribution.julia_obj)}'."
+                f"Cannot optimize a distribution with type '{jl.Base.typeof(distribution.julia_obj)}'."
             )
     elif isinstance(distribution, np.ndarray):
         dimension = len(distribution.shape)
@@ -495,11 +502,11 @@ def _get_julia_distribution(
             dist_is_float = False
         else:
             raise ValueError(
-                f"Cannot optimise a distribution with dtype '{distribution.dtype}'."
+                f"Cannot optimize a distribution with dtype '{distribution.dtype}'."
             )
     else:
         raise ValueError(
-            f"Cannot optimise a distribution with type '{type(distribution)}'."
+            f"Cannot optimize a distribution with type '{type(distribution)}'."
         )
 
     return _distribution, dimension, dist_is_float
@@ -508,13 +515,13 @@ def _get_julia_distribution(
 def connected_information(
     distribution: np.ndarray | EMResult,
     orders: np.ndarray | list[int] | int | None = None,
-    method: OptimisationMethod | None = None,
+    method: OptimizationMethod | None = None,
     precalculated_entropies: None | dict[tuple[int, ...], float] | EMFMEResult = None,
     full_output: bool = False,
 ) -> tuple[dict[int, float], dict[int, EResult]]:
     """
     Computes connected information for given joined probability and multiple `orders`. Optional argument `method`
-    specifies which method to use for optimisation. Default is `Cone()`. Preferred when computing multiple connected
+    specifies which method to use for optimization. Default is `Cone()`. Preferred when computing multiple connected
     informations - more efficient.
 
     Parameters
@@ -523,17 +530,18 @@ def connected_information(
         Joined probability distribution.
     orders : np.ndarray | int
         Orders of connected information to compute.
-    method : OptimisationMethod | None, optional
-        Method to use for optimisation (default None).
+    method : OptimizationMethod | None, optional
+        Method to use for optimization (default None).
 
     Returns
     -------
     Dict{int, float}
         Computed connected informations.
     """
+
     _distribution, dimension, dist_is_float = _get_julia_distribution(distribution)
 
-    if isinstance(method, OptimisationMethod):
+    if isinstance(method, OptimizationMethod):
         if isinstance(method, GPolymatroid) and dist_is_float:
             raise ValueError(
                 "Cannot use GPolymatroid method with floating point distribution."
@@ -564,10 +572,10 @@ def connected_information(
     return dict(CI[0]), _convert_EResultDict(CI[1])
 
 
-def maximise_entropy(
+def maximize_entropy(
     distribution: np.ndarray | EMResult,
     order: int,
-    method: OptimisationMethod | None = None,
+    method: OptimizationMethod | None = None,
     precalculated_entropies: None | dict[tuple[int, ...], float] | EMFMEResult = None,
 ) -> EResult:
     """
@@ -579,8 +587,8 @@ def maximise_entropy(
         Joined probability distribution.
     order : int
         Size of the marginals to keep fixed.
-    method : OptimisationMethod | None, optional
-        Method to use for optimisation (default None).
+    method : OptimizationMethod | None, optional
+        Method to use for optimization (default None).
     precalculated_entropies : None, optional
         Pre-calculated entropies of the marginals (not implemented yet).
 
@@ -598,9 +606,10 @@ def maximise_entropy(
     NotImplementedError
         If `precalculated_entropies` is passed (not implemented yet).
     """
+
     _distribution, dimension, dist_is_float = _get_julia_distribution(distribution)
 
-    if isinstance(method, OptimisationMethod):
+    if isinstance(method, OptimizationMethod):
         if isinstance(method, GPolymatroid) and dist_is_float:
             raise ValueError(
                 "Cannot use GPolymatroid method with floating point distribution."
@@ -621,7 +630,7 @@ def maximise_entropy(
             precalculated_entropies, dimension
         )
 
-    max_ent = jl.maximise_entropy(_distribution, _order, method.method, **extras)
+    max_ent = jl.maximize_entropy(_distribution, _order, method.method, **extras)
     return _convert_EResult(max_ent)
 
 
@@ -655,7 +664,7 @@ def distribution_entropy(distribution: np.ndarray) -> float:
 
 
 def precompute_entropies(
-    distribution: np.ndarray, method: OptimisationMethod | None = None
+    distribution: np.ndarray, method: OptimizationMethod | None = None
 ) -> Dict[tuple[int, ...], float]:
     """
     Compute the entropies of all the marginals of a distribution.
@@ -664,8 +673,8 @@ def precompute_entropies(
     ----------
     distribution : np.ndarray
         Discrete probability distribution (not necessarily normalized).
-    method : OptimisationMethod | None, optional
-        Method to use for optimisation (default None).
+    method : OptimizationMethod | None, optional
+        Method to use for optimization (default None).
 
     Returns
     -------
@@ -678,9 +687,10 @@ def precompute_entropies(
         If `method` is not recognised or Grassberger correction is required
         for normalised distributions.
     """
+
     _distribution, dimension, dist_is_float = _get_julia_distribution(distribution)
 
-    if isinstance(method, OptimisationMethod):
+    if isinstance(method, OptimizationMethod):
         if isinstance(method, GPolymatroid) and dist_is_float:
             raise ValueError(
                 "Cannot use GPolymatroid method with floating point distribution."
