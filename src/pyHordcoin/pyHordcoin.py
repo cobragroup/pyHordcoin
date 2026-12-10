@@ -126,6 +126,7 @@ class RawPolymatroid(EntropyMethod):
     def __init__(
         self,
         zhang_yeung: bool = False,
+        tolerance: tuple[float, float] | float = (1e-4, 1e-4),
         optimiser: AbstractOptimizer = SCS(),
         mle_correction: bool = False,
     ):
@@ -144,14 +145,21 @@ class RawPolymatroid(EntropyMethod):
 
         super().__init__()
         self.zhang_yeung = zhang_yeung
+        if isinstance(tolerance, float):
+            self.tolerance = (tolerance, tolerance)
+        else:
+            self.tolerance = tolerance
         self.optimiser = optimiser
         self.mle_correction = mle_correction
         self.method = jl.RawPolymatroid(
-            mle_correction, zhang_yeung, optimiser.Optimizer
+            mle_correction,
+            zhang_yeung,
+            convert(jl.Tuple, self.tolerance),
+            optimiser.Optimizer,
         )
 
     def __repr__(self):
-        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, mle_correction={self.mle_correction})"
+        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, tolerance=({self.tolerance[0]},{self.tolerance[1]}), optimiser={self.optimiser}, mle_correction={self.mle_correction})"
 
 
 class GCache:
@@ -170,7 +178,7 @@ class GPolymatroid(EntropyMethod):
         self,
         zhang_yeung: bool = False,
         optimiser: AbstractOptimizer = SCS(),
-        tolerance: float = 0,
+        tolerance: tuple[float, float] | float = (1e-4, 1e-4),
         cache: GCache = GCache(),
     ):
         """
@@ -188,17 +196,20 @@ class GPolymatroid(EntropyMethod):
         super().__init__()
         self.zhang_yeung = zhang_yeung
         self.optimiser = optimiser
-        self.tolerance = tolerance
+        if isinstance(tolerance, float):
+            self.tolerance = (tolerance, tolerance)
+        else:
+            self.tolerance = tolerance
         self.cache = cache
         self.method = jl.GPolymatroid(
             zhang_yeung,
             optimiser.Optimizer,
-            convert(jl.Float64, tolerance),
+            convert(jl.Tuple, self.tolerance),
             cache.cache,
         )
 
     def __repr__(self):
-        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, tolerance={self.tolerance})"
+        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, tolerance=({self.tolerance[0]},{self.tolerance[1]}))"
 
 
 class MarginalMethod(OptimisationMethod):
@@ -256,6 +267,7 @@ class Ipfp(MarginalMethod):
     def __init__(
         self,
         iterations: int = 1000,
+        tolerance: float = 1e-10,
     ) -> None:
         """
         Initialises the Ipfp optimisation method for fixed marginal distribution optimisation.
@@ -268,7 +280,10 @@ class Ipfp(MarginalMethod):
 
         super().__init__()
         self.iterations = iterations
-        self.method = jl.Ipfp(convert(jl.Int64, iterations))
+        self.tolerance = tolerance
+        self.method = jl.Ipfp(
+            convert(jl.Int64, iterations), convert(jl.Float64, tolerance)
+        )
 
     def __repr__(self):
         return f"Ipfp(iterations={self.iterations})"
@@ -282,6 +297,7 @@ class EResult:
 
     @property
     def entropy(self) -> float:
+        assert self.julia_obj is not None, "Accessing uninitialized EResult."
         return self.julia_obj.entropy
 
     @property
@@ -292,9 +308,17 @@ class EResult:
     def marginal_entropies(self) -> dict[tuple[int, ...], float]:
         raise NotImplementedError("marginal_entropies not implemented for EResult")
 
+    @property
+    def method(self) -> OptimisationMethod:
+        assert self.julia_obj is not None, "Accessing uninitialized EResult."
+        return self.julia_obj.method
+
 
 def _format_precalculated_entropies(precalculated_entropies: Dict[tuple[int, ...], float]|EResult, dimension: int):
     if isinstance(precalculated_entropies, EResult):
+        assert (
+            precalculated_entropies.julia_obj is not None
+        ), "Accessing uninitialized EResult."
         if jl.Base.isa(precalculated_entropies.julia_obj, jl.EMFMEResult):
             return precalculated_entropies.julia_obj.marginal_entropies
         else:
@@ -329,10 +353,11 @@ class EMResult(EResult):
             super().__init__(jl.EMResult(entropy, _distribution))
 
     def __repr__(self):
-        return f"EMResult(entropy={self.entropy}, joint_probability={repr(self.joint_probability)})"
+        return f"EMResult(entropy={self.entropy}, joint_probability={repr(self.joint_probability)}, method={repr(self.method)})"
 
     @property
     def joint_probability(self) -> np.ndarray:
+        assert self.julia_obj is not None, "Accessing uninitialized EMResult."
         return np.array(self.julia_obj.joint_probability)
 
     @property
@@ -361,10 +386,11 @@ class EMFMEResult(EResult):
             super().__init__(jl.EMFMEResult(entropy, _marginal_entropies))
 
     def __repr__(self):
-        return f"EMFMEResult(entropy={self.entropy}, marginal_entropies={self.marginal_entropies})"
+        return f"EMFMEResult(entropy={self.entropy}, marginal_entropies={self.marginal_entropies}, method={repr(self.method)})"
 
     @property
     def marginal_entropies(self) -> dict[tuple[int, ...], float]:
+        assert self.julia_obj is not None, "Accessing uninitialized EMFMEResult."
         return {
             tuple(k): float(v)
             for k, v in dict(self.julia_obj.marginal_entropies).items()
@@ -401,6 +427,7 @@ def _get_julia_distribution(
     distribution: np.ndarray | EMResult,
 ) -> Tuple[jl.Array, int, bool]:
     if isinstance(distribution, EMResult):
+        assert distribution.julia_obj is not None, "Accessing uninitialized EMResult."
         _distribution = distribution.julia_obj.joint_probability
         dimension = jl.Base.ndims(distribution)
         if jl.Base.isa(distribution, jl.Array[jl.AbstractFloat, dimension]):
@@ -487,10 +514,7 @@ def connected_information(
 
     CI = jl.connected_information(_distribution, _orders, method.method, **extras)
 
-    if full_output:
-        return dict(CI[0]), _convert_EResultDict(CI[1])
-    else:
-        return dict(CI[0]), None
+    return dict(CI[0]), _convert_EResultDict(CI[1])
 
 
 def maximise_entropy(
