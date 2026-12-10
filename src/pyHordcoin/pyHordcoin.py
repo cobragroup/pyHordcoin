@@ -46,6 +46,10 @@ def _init_julia_env():
 _init_julia_env()
 
 
+def julia_version():
+    return str(jl.seval("Base.pkgversion(Hordcoin)"))
+
+
 class AbstractOptimizer:
     """Abstract class for all the optimisers."""
 
