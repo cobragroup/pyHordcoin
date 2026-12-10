@@ -46,6 +46,12 @@ def _init_julia_env():
 _init_julia_env()
 
 
+def julia_version():
+    return str(jl.seval("Base.pkgversion(Hordcoin)"))
+
+AVAILABLE_OPTIMIZERS = ("SCS", "Mosek")
+
+
 class AbstractOptimizer:
     """Abstract class for all the optimisers."""
 
@@ -122,6 +128,7 @@ class RawPolymatroid(EntropyMethod):
     def __init__(
         self,
         zhang_yeung: bool = False,
+        tolerance: tuple[float, float] | float = (1e-4, 1e-4),
         optimiser: AbstractOptimizer = SCS(),
         mle_correction: bool = False,
     ):
@@ -140,14 +147,21 @@ class RawPolymatroid(EntropyMethod):
 
         super().__init__()
         self.zhang_yeung = zhang_yeung
+        if isinstance(tolerance, float):
+            self.tolerance = (tolerance, tolerance)
+        else:
+            self.tolerance = tolerance
         self.optimiser = optimiser
         self.mle_correction = mle_correction
         self.method = jl.RawPolymatroid(
-            mle_correction, zhang_yeung, optimiser.Optimizer
+            mle_correction,
+            zhang_yeung,
+            convert(jl.Tuple, self.tolerance),
+            optimiser.Optimizer,
         )
 
     def __repr__(self):
-        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, mle_correction={self.mle_correction})"
+        return f"RawPolymatroid(zhang_yeung={self.zhang_yeung}, tolerance=({self.tolerance[0]},{self.tolerance[1]}), optimiser={self.optimiser}, mle_correction={self.mle_correction})"
 
 
 class GCache:
@@ -166,7 +180,7 @@ class GPolymatroid(EntropyMethod):
         self,
         zhang_yeung: bool = False,
         optimiser: AbstractOptimizer = SCS(),
-        tolerance: float = 0,
+        tolerance: tuple[float, float] | float = (1e-4, 1e-4),
         cache: GCache = GCache(),
     ):
         """
@@ -184,17 +198,20 @@ class GPolymatroid(EntropyMethod):
         super().__init__()
         self.zhang_yeung = zhang_yeung
         self.optimiser = optimiser
-        self.tolerance = tolerance
+        if isinstance(tolerance, float):
+            self.tolerance = (tolerance, tolerance)
+        else:
+            self.tolerance = tolerance
         self.cache = cache
         self.method = jl.GPolymatroid(
             zhang_yeung,
             optimiser.Optimizer,
-            convert(jl.Float64, tolerance),
+            convert(jl.Tuple, self.tolerance),
             cache.cache,
         )
 
     def __repr__(self):
-        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, tolerance={self.tolerance})"
+        return f"GPolymatroid(zhang_yeung={self.zhang_yeung}, optimiser={self.optimiser}, tolerance=({self.tolerance[0]},{self.tolerance[1]}))"
 
 
 class MarginalMethod(OptimisationMethod):
@@ -252,6 +269,7 @@ class Ipfp(MarginalMethod):
     def __init__(
         self,
         iterations: int = 1000,
+        tolerance: float = 1e-10,
     ) -> None:
         """
         Initialises the Ipfp optimisation method for fixed marginal distribution optimisation.
@@ -264,10 +282,48 @@ class Ipfp(MarginalMethod):
 
         super().__init__()
         self.iterations = iterations
-        self.method = jl.Ipfp(convert(jl.Int64, iterations))
+        self.tolerance = tolerance
+        self.method = jl.Ipfp(
+            convert(jl.Int64, iterations), convert(jl.Float64, tolerance)
+        )
 
     def __repr__(self):
         return f"Ipfp(iterations={self.iterations})"
+
+
+def _get_optimizer(optimizer: AnyValue) -> AbstractOptimizer:
+    for opt in AVAILABLE_OPTIMIZERS:
+        if opt in repr(optimizer):
+            return eval(opt)()
+    return AbstractOptimizer()
+
+
+def _pythonize_method(method: AnyValue) -> OptimisationMethod:
+    if (
+        jl.Base.isa(method, jl.Cone)
+        or jl.Base.isa(method, jl.Gradient)
+        or jl.Base.isa(method, jl.Ipfp)
+    ):
+        if jl.Base.isa(method, jl.Cone):
+            optimizer = _get_optimizer(method.optimiser)
+            return Cone(optimizer)
+        if jl.Base.isa(method, jl.Gradient):
+            optimizer = _get_optimizer(method.optimiser)
+            return Gradient(method.iterations, optimizer)
+        if jl.Base.isa(method, jl.Ipfp):
+            return Ipfp(method.iterations, method.tol)
+    else:
+        optimizer = _get_optimizer(method.optimiser)
+        tolerance = tuple(method.tolerance)
+        zhang_yeung = method.zhang_yeung
+        if jl.Base.isa(method, jl.RawPolymatroid):
+            return RawPolymatroid(
+                zhang_yeung, tolerance, optimizer, method.mle_correction
+            )
+        if jl.Base.isa(method, jl.GPolymatroid):
+            return GPolymatroid(
+                zhang_yeung, optimizer, tolerance, GCache(2, method.cache.max_len)
+            )
 
 
 class EResult:
@@ -278,6 +334,7 @@ class EResult:
 
     @property
     def entropy(self) -> float:
+        assert self.julia_obj is not None, "Accessing uninitialized EResult."
         return self.julia_obj.entropy
 
     @property
@@ -288,9 +345,19 @@ class EResult:
     def marginal_entropies(self) -> dict[tuple[int, ...], float]:
         raise NotImplementedError("marginal_entropies not implemented for EResult")
 
+    @property
+    def method(self) -> OptimisationMethod:
+        assert self.julia_obj is not None, "Accessing uninitialized EResult."
+        return _pythonize_method(self.julia_obj.method)
 
-def _format_precalculated_entropies(precalculated_entropies: Dict[tuple[int, ...], float]|EResult, dimension: int):
+
+def _format_precalculated_entropies(
+    precalculated_entropies: Dict[tuple[int, ...], float] | EResult, dimension: int
+):
     if isinstance(precalculated_entropies, EResult):
+        assert (
+            precalculated_entropies.julia_obj is not None
+        ), "Accessing uninitialized EResult."
         if jl.Base.isa(precalculated_entropies.julia_obj, jl.EMFMEResult):
             return precalculated_entropies.julia_obj.marginal_entropies
         else:
@@ -310,8 +377,12 @@ def _format_precalculated_entropies(precalculated_entropies: Dict[tuple[int, ...
 
 
 class EMResult(EResult):
+
     def __init__(
-        self, entropy: float | AnyValue, joint_probability: None | np.ndarray = None
+        self,
+        entropy: float | AnyValue,
+        joint_probability: None | np.ndarray = None,
+        method: MarginalMethod | None = None,
     ):
         if jl.Base.isa(entropy, jl.EMResult):
             super().__init__(entropy)
@@ -322,13 +393,15 @@ class EMResult(EResult):
             assert np.issubdtype(joint_probability.dtype, np.floating)
             dimension = len(joint_probability.shape)
             _distribution = convert(jl.Array[jl.Float64, dimension], joint_probability)
-            super().__init__(jl.EMResult(entropy, _distribution))
+            jl_method = method.method if method is not None else jl.nothing
+            super().__init__(jl.EMResult(entropy, _distribution, jl_method))
 
     def __repr__(self):
-        return f"EMResult(entropy={self.entropy}, joint_probability={repr(self.joint_probability)})"
+        return f"EMResult(entropy={self.entropy}, joint_probability={repr(self.joint_probability)}, method={repr(self.method)})"
 
     @property
     def joint_probability(self) -> np.ndarray:
+        assert self.julia_obj is not None, "Accessing uninitialized EMResult."
         return np.array(self.julia_obj.joint_probability)
 
     @property
@@ -337,10 +410,12 @@ class EMResult(EResult):
 
 
 class EMFMEResult(EResult):
+
     def __init__(
         self,
         entropy: float | AnyValue,
         marginal_entropies: None | Dict[tuple[int, ...], float] = None,
+        method: EntropyMethod | None = None,
     ):
         if jl.Base.isa(entropy, jl.EMFMEResult):
             super().__init__(entropy)
@@ -354,13 +429,15 @@ class EMFMEResult(EResult):
             _marginal_entropies = _format_precalculated_entropies(
                 marginal_entropies, dimension
             )
-            super().__init__(jl.EMFMEResult(entropy, _marginal_entropies))
+            jl_method = method.method if method is not None else jl.nothing
+            super().__init__(jl.EMFMEResult(entropy, _marginal_entropies, jl_method))
 
     def __repr__(self):
-        return f"EMFMEResult(entropy={self.entropy}, marginal_entropies={self.marginal_entropies})"
+        return f"EMFMEResult(entropy={self.entropy}, marginal_entropies={self.marginal_entropies}, method={repr(self.method)})"
 
     @property
     def marginal_entropies(self) -> dict[tuple[int, ...], float]:
+        assert self.julia_obj is not None, "Accessing uninitialized EMFMEResult."
         return {
             tuple(k): float(v)
             for k, v in dict(self.julia_obj.marginal_entropies).items()
@@ -397,6 +474,7 @@ def _get_julia_distribution(
     distribution: np.ndarray | EMResult,
 ) -> Tuple[jl.Array, int, bool]:
     if isinstance(distribution, EMResult):
+        assert distribution.julia_obj is not None, "Accessing uninitialized EMResult."
         _distribution = distribution.julia_obj.joint_probability
         dimension = jl.Base.ndims(distribution)
         if jl.Base.isa(distribution, jl.Array[jl.AbstractFloat, dimension]):
@@ -433,7 +511,7 @@ def connected_information(
     method: OptimisationMethod | None = None,
     precalculated_entropies: None | dict[tuple[int, ...], float] | EMFMEResult = None,
     full_output: bool = False,
-) -> tuple[dict[int, float], dict[int, EResult] | None]:
+) -> tuple[dict[int, float], dict[int, EResult]]:
     """
     Computes connected information for given joined probability and multiple `orders`. Optional argument `method`
     specifies which method to use for optimisation. Default is `Cone()`. Preferred when computing multiple connected
@@ -483,10 +561,7 @@ def connected_information(
 
     CI = jl.connected_information(_distribution, _orders, method.method, **extras)
 
-    if full_output:
-        return dict(CI[0]), _convert_EResultDict(CI[1])
-    else:
-        return dict(CI[0]), None
+    return dict(CI[0]), _convert_EResultDict(CI[1])
 
 
 def maximise_entropy(

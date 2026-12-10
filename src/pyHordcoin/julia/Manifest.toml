@@ -158,9 +158,9 @@ version = "2.2.2+0"
 
 [[deps.Hordcoin]]
 deps = ["CDDLib", "Combinatorics", "JuMP", "MAT", "MathOptInterface", "Mosek", "MosekTools", "Polyhedra", "ProgressMeter", "SCS", "Statistics"]
-git-tree-sha1 = "6aad3293d1311b1f0ce8b7f5581bc80240401c7d"
+git-tree-sha1 = "56d9ace99ffb960466e541aeadf012c7242dbde8"
 uuid = "5495aede-444c-4b33-a3d8-b01a3ffd757a"
-version = "1.2.3"
+version = "1.2.4"
 
 [[deps.Hwloc_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "XML2_jll", "Xorg_libpciaccess_jll"]

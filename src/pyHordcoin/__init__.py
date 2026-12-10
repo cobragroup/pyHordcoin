@@ -48,6 +48,7 @@ The following classes are available:
 """
 
 from .pyHordcoin import (
+    julia_version,
     connected_information,
     maximise_entropy,
     distribution_entropy,
@@ -68,3 +69,7 @@ from .pyHordcoin import (
 import importlib.metadata
 
 __version__ = importlib.metadata.version("pyhordcoin")
+
+
+def version():
+    return f"pyHordcoin v{__version__} wrapping Hordcoin.jl v{julia_version()}"

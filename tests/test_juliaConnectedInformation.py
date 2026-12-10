@@ -10,7 +10,7 @@ def test_connected_information_discrete():
     ci = hc.connected_information(A, 2)
     assert isinstance(ci, tuple)
     assert isinstance(ci[0], dict)
-    assert ci[1] is None
+    assert len(ci[1][2].marginal_entropies) == 0
 
 
 def test_connected_information_continuous():
@@ -92,4 +92,4 @@ def test_default_order():
     assert isinstance(ci, tuple)
     assert isinstance(ci[0], dict)
     assert len(ci[0]) == 2
-    assert ci[1] is None
+    assert len(ci[1][2].marginal_entropies) == 0
