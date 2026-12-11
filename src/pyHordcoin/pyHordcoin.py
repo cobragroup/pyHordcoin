@@ -306,11 +306,7 @@ def _get_optimizer(optimizer: AnyValue) -> AbstractOptimizer:
 
 
 def _pythonize_method(method: AnyValue) -> OptimizationMethod:
-    if (
-        jl.Base.isa(method, jl.Cone)
-        or jl.Base.isa(method, jl.Gradient)
-        or jl.Base.isa(method, jl.Ipfp)
-    ):
+    if jl.Base.isa(method, jl.AbstractMarginalMethod):
         if jl.Base.isa(method, jl.Cone):
             optimizer = _get_optimizer(method.optimizer)
             return Cone(optimizer)
@@ -319,6 +315,9 @@ def _pythonize_method(method: AnyValue) -> OptimizationMethod:
             return Gradient(method.iterations, optimizer)
         if jl.Base.isa(method, jl.Ipfp):
             return Ipfp(method.iterations, method.tol)
+        raise NotImplementedError(
+            f"Method: {method} not recognised, make sure the right version of Hordcoin.jl is installed."
+        )
     else:
         optimizer = _get_optimizer(method.optimizer)
         tolerance = tuple(method.tolerance)
@@ -331,6 +330,9 @@ def _pythonize_method(method: AnyValue) -> OptimizationMethod:
             return GPolymatroid(
                 zhang_yeung, optimizer, tolerance, GCache(2, method.cache.max_len)
             )
+        raise NotImplementedError(
+            f"Method: {method} not recognised, make sure the right version of Hordcoin.jl is installed."
+        )
 
 
 class EResult:
